@@ -13,11 +13,21 @@ jobs:
 
       - name: Extract project
         run: |
+          mkdir extracted
           unzip ActionPlayback.zip -d extracted
 
-      - name: Locate project
+      - name: Find project
+        id: project
         run: |
-          find extracted -name build.gradle
+          BUILD_FILE=$(find extracted -name build.gradle -type f | head -n 1)
+          if [ -z "$BUILD_FILE" ]; then
+            echo "Could not find build.gradle!"
+            find extracted -maxdepth 5 -type f
+            exit 1
+          fi
+          PROJECT_DIR=$(dirname "$BUILD_FILE")
+          echo "dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+          echo "Found project at: $PROJECT_DIR"
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -32,11 +42,12 @@ jobs:
 
       - name: Build mod
         run: |
-          cd extracted/ActionPlayback/ActionPlayback
+          cd "${{ steps.project.outputs.dir }}"
           gradle build --stacktrace
 
       - name: Upload mod
         uses: actions/upload-artifact@v4
         with:
           name: ActionPlayback-jar
-          path: extracted/ActionPlayback/ActionPlayback/build/libs/*.jar
+          path: ${{ steps.project.outputs.dir }}/build/libs/*.jar
+          if-no-files-found: error
